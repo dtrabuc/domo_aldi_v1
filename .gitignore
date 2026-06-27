@@ -1,0 +1,18 @@
+# Dependencies
+node_modules/
+backend/vendor/
+
+# Build outputs
+frontend/dist/
+backend/var/
+
+# Environment and secrets
+backend/.env
+backend/.env.local
+backend/.env.*.local
+frontend/.env
+frontend/.env.local
+frontend/.env.*.local
+backend/config/credentials.enc.json
+frontend/public/credentials.enc.json
+unlock_password.js
