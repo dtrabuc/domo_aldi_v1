@@ -1,0 +1,5 @@
+framework:
+    secret: 'domo-aldi-dev-secret'
+    router:
+        utf8: true
+    http_method_override: false
