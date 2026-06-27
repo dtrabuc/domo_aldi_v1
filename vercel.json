@@ -1,0 +1,20 @@
+{
+  "version": 2,
+  "builds": [
+    {
+      "src": "frontend/package.json",
+      "use": "@vercel/static-build",
+      "config": {
+        "distDir": "dist"
+      }
+    },
+    {
+      "src": "frontend/api/index.php",
+      "use": "@vercel/php"
+    }
+  ],
+  "routes": [
+    { "src": "/api/(.*)", "dest": "/frontend/api/index.php" },
+    { "src": "/(.*)", "dest": "/frontend/dist/$1" }
+  ]
+}
