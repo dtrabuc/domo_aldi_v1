@@ -23,11 +23,23 @@ final class DeviceController extends AbstractController
     private function buildJsonResponse(array $data, int $status = 200): JsonResponse
     {
         $response = new JsonResponse($data, $status);
-        $response->headers->set('Access-Control-Allow-Origin', '*');
-        $response->headers->set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-        $response->headers->set('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+        $response->headers->set('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+        $response->headers->set('Pragma', 'no-cache');
+        $response->headers->set('X-Content-Type-Options', 'nosniff');
+        $response->headers->set('X-Frame-Options', 'DENY');
+        $response->headers->set('Referrer-Policy', 'no-referrer');
 
         return $response;
+    }
+
+    private function requireAuthenticated(Request $request): ?JsonResponse
+    {
+        $user = $request->getSession()->get('user');
+        if (!is_array($user) || empty($user['email'])) {
+            return $this->buildJsonResponse(['error' => 'Authentification requise'], 401);
+        }
+
+        return null;
     }
 
     #[Route('/health', name: 'health', methods: ['GET'])]
@@ -42,6 +54,11 @@ final class DeviceController extends AbstractController
     #[Route('/logs', name: 'logs_store', methods: ['POST'])]
     public function storeLog(Request $request): JsonResponse
     {
+        $authError = $this->requireAuthenticated($request);
+        if ($authError instanceof JsonResponse) {
+            return $authError;
+        }
+
         $payload = $this->normalizePayload($request);
         if ($payload === []) {
             return $this->buildJsonResponse(['error' => 'Invalid JSON payload'], 400);
@@ -68,8 +85,13 @@ final class DeviceController extends AbstractController
     }
 
     #[Route('/analytics', name: 'analytics', methods: ['GET'])]
-    public function analytics(): JsonResponse
+    public function analytics(Request $request): JsonResponse
     {
+        $authError = $this->requireAuthenticated($request);
+        if ($authError instanceof JsonResponse) {
+            return $authError;
+        }
+
         $count = count($this->logs);
         $temperatures = array_column($this->logs, 'temperature');
         $averageTemperature = $count > 0 ? round(array_sum($temperatures) / $count, 2) : 0.0;
@@ -84,8 +106,13 @@ final class DeviceController extends AbstractController
     }
 
     #[Route('/logs', name: 'logs_list', methods: ['GET'])]
-    public function listLogs(): JsonResponse
+    public function listLogs(Request $request): JsonResponse
     {
+        $authError = $this->requireAuthenticated($request);
+        if ($authError instanceof JsonResponse) {
+            return $authError;
+        }
+
         return $this->buildJsonResponse($this->logs);
     }
 
@@ -93,9 +120,9 @@ final class DeviceController extends AbstractController
     public function options(): Response
     {
         $response = new Response('', 204);
-        $response->headers->set('Access-Control-Allow-Origin', '*');
-        $response->headers->set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-        $response->headers->set('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+        $response->headers->set('Allow', 'GET, POST, OPTIONS');
+        $response->headers->set('X-Content-Type-Options', 'nosniff');
+        $response->headers->set('X-Frame-Options', 'DENY');
 
         return $response;
     }

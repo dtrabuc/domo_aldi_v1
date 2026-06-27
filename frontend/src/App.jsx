@@ -10,11 +10,18 @@ function App() {
   const [form, setForm] = useState({ email: "", password: "" });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [csrfToken, setCsrfToken] = useState("");
 
   const fetchJson = async (url, options = {}) => {
+    const headers = {
+      "Content-Type": "application/json",
+      ...(csrfToken ? { "X-CSRF-Token": csrfToken } : {}),
+      ...(options.headers || {}),
+    };
+
     const response = await fetch(url, {
       credentials: "include",
-      headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+      headers,
       ...options,
     });
 
@@ -26,33 +33,35 @@ function App() {
     return data;
   };
 
+  const refreshDashboard = async () => {
+    try {
+      const [analyticsData, logsData] = await Promise.all([
+        fetchJson(`${API_BASE_URL}/analytics`),
+        fetchJson(`${API_BASE_URL}/logs`),
+      ]);
+      setAnalytics(analyticsData);
+      setLogs(logsData);
+    } catch (error) {
+      setStatus(error.message || "Erreur de connexion");
+    }
+  };
+
   useEffect(() => {
     const loadSession = async () => {
       try {
+        const csrfData = await fetchJson(`${API_BASE_URL}/csrf-token`);
+        setCsrfToken(csrfData.csrfToken);
         const me = await fetchJson(`${API_BASE_URL}/me`);
         setUser(me.user);
         setStatus("Session active");
+        await refreshDashboard();
       } catch {
         setUser(null);
         setStatus("Connexion requise");
       }
     };
 
-    const fetchDashboard = async () => {
-      try {
-        const [analyticsData, logsData] = await Promise.all([
-          fetchJson(`${API_BASE_URL}/analytics`),
-          fetchJson(`${API_BASE_URL}/logs`),
-        ]);
-        setAnalytics(analyticsData);
-        setLogs(logsData);
-      } catch (error) {
-        setStatus(error.message || "Erreur de connexion");
-      }
-    };
-
     loadSession();
-    fetchDashboard();
   }, []);
 
   const handleLogin = async (event) => {
@@ -63,11 +72,12 @@ function App() {
     try {
       const data = await fetchJson(`${API_BASE_URL}/login`, {
         method: "POST",
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, csrfToken }),
       });
       setUser(data.user);
       setStatus("Connexion OK");
       setForm({ email: "", password: "" });
+      await refreshDashboard();
     } catch (err) {
       setError(err.message || "Erreur de connexion");
     } finally {
@@ -77,7 +87,7 @@ function App() {
 
   const handleLogout = async () => {
     try {
-      await fetchJson(`${API_BASE_URL}/logout`, { method: "POST" });
+      await fetchJson(`${API_BASE_URL}/logout`, { method: "POST", body: JSON.stringify({ csrfToken }) });
       setUser(null);
       setStatus("Déconnecté");
     } catch {
